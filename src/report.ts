@@ -170,8 +170,10 @@ export interface TrendBucket {
   bySub: Map<string, Map<string | null, number>>;
 }
 
-/** The last `count` weeks or months, oldest first, ending with the one containing `now`. */
-export function trendRanges(unit: 'week' | 'month', now: number, count = 12): Range[] {
+export type TrendUnit = 'day' | 'week' | 'month';
+
+/** The last `count` days, weeks or months, oldest first, ending with the one containing `now`. */
+export function trendRanges(unit: TrendUnit, now: number, count = 12): Range[] {
   return Array.from({ length: count }, (_, i) => periodRange(unit, shiftPeriod(unit, now, i - count + 1)));
 }
 

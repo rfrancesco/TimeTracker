@@ -79,16 +79,34 @@ const { chromium, devices } = require('playwright');
   lib.report('…a week before tracking says so', /before tracking/.test(await p.locator('ion-modal.trend-sheet .trend-pick').innerText()));
   await barsInSheet.nth(11).click(); await p.waitForTimeout(300);
   lib.report('…this week says “so far”', /so far$/.test(await p.locator('ion-modal.trend-sheet .trend-pick').innerText()));
-  const subs = await p.locator('ion-modal.trend-sheet ion-item').allInnerTexts();
-  lib.report('sub-areas with their totals and direction', subs.length === 2 && subs.every((s) => /\dh \d\dm · [↑↓≈]/.test(s)) && subs.some((s) => /Songs/.test(s)) && subs.some((s) => /Technique/.test(s)), subs.join(' / '));
+  const subs = await p.locator('ion-modal.trend-sheet .trend-sub-row').allInnerTexts();
+  lib.report('sub-areas with their totals, direction and sparkline', subs.length === 2 && subs.every((s) => /\dh \d\dm · [↑↓≈]/.test(s)) && (await p.locator('ion-modal.trend-sheet .trend-sub-row svg').count()) === 2 && subs.some((s) => /Songs/.test(s)) && subs.some((s) => /Technique/.test(s)), subs.join(' / '));
   await p.screenshot({ path: `${lib.OUT}/trends-detail.png` });
+  await p.keyboard.press('Escape'); await p.waitForTimeout(600);
+
+  // Sub-areas inside the list: Guitar expands, Work has nothing to expand
+  lib.report('only areas with sub-areas can expand', (await row('Guitar').locator('xpath=..').locator('button.trend-expand').count()) === 1 && (await row('Work').locator('xpath=..').locator('button.trend-expand').count()) === 0);
+  await row('Guitar').locator('xpath=..').locator('button.trend-expand').click(); await p.waitForTimeout(300);
+  const subRows = await p.locator('.trend-subs .trend-sub-row').allInnerTexts();
+  lib.report('expanded: Songs and Technique, each with its summary and sparkline', subRows.length === 2 && subRows.every((t) => /\/day/.test(t)) && (await p.locator('.trend-subs svg').count()) === 2, subRows.join(' / '));
+  await p.screenshot({ path: `${lib.OUT}/trends-subs.png` });
+
+  // Days: the last 7 days, each day's total
+  await p.locator('.trend-unit ion-segment-button', { hasText: 'Days' }).click(); await p.waitForTimeout(800);
+  lib.report('days: “Time per day”, 7 bars', (await p.locator('.trend-head h2').innerText()) === 'Time per day' && (await row('Guitar').locator('svg rect').count()) === 7);
+  lib.report('…Guitar today 1h 15m, about as usual (72m over the 6 days before)', (await sub('Guitar')) === '1h 15m today · ≈ usual', await sub('Guitar'));
+  lib.report('…header: first weekday … Today', (await p.locator('.trend-axis span').allInnerTexts()).join(',') === 'Fri,Today', (await p.locator('.trend-axis span').allInnerTexts()).join(','));
+  await row('Guitar').click(); await p.waitForSelector('ion-modal.trend-sheet .sheet-title'); await p.waitForTimeout(600);
+  await p.locator('ion-modal.trend-sheet .trend-bar').nth(6).click(); await p.waitForTimeout(300);
+  lib.report('…detail: a label under every day, tap today → its date and total so far', (await p.locator('ion-modal.trend-sheet .tick').evaluateAll((es) => es.filter((e) => /Today|Mon|Tue|Wed|Thu|Fri|Sat|Sun/.test(e.textContent)).length)) === 7 && /Thursday.*19.* · 1h 15m so far/.test(await p.locator('ion-modal.trend-sheet .trend-pick').innerText()), await p.locator('ion-modal.trend-sheet .trend-pick').innerText());
+  await p.screenshot({ path: `${lib.OUT}/trends-days-detail.png` });
   await p.keyboard.press('Escape'); await p.waitForTimeout(600);
 
   // Months, remembered
   await p.locator('.trend-unit ion-segment-button', { hasText: 'Months' }).click(); await p.waitForTimeout(800);
   const mBars = await row('Guitar').locator('svg rect').count();
   lib.report('months: Guitar has bars for Sep/Oct/Nov only (tracking began in September)', mBars === 3, String(mBars));
-  lib.report('…labels are month initials', (await p.locator('.trend-axis span').allInnerTexts()).length === 12);
+  lib.report('…the header only marks both ends (Dec … Nov)', (await p.locator('.trend-axis span').allInnerTexts()).join(',') === 'Dec,Nov', (await p.locator('.trend-axis span').allInnerTexts()).join(','));
   await p.locator('.ion-page:not(.ion-page-hidden) ion-segment-button', { hasText: 'Week' }).first().click(); await p.waitForTimeout(500);
   lib.report('back on Week: the period report is shown again', (await p.locator('.ion-page:not(.ion-page-hidden) .report-hero').count()) === 1);
   await p.goto(lib.BASE); await p.waitForSelector('.area-pill-btn');

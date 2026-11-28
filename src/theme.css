@@ -719,14 +719,23 @@ body.snackbar-up ion-fab { transform: translateY(-64px); }
 .day-block, .day-chip { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 
 /* Reports → Trends */
-.trend-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 14px 16px 4px; }
+.trend-head { display: flex; flex-direction: column-reverse; gap: 12px; margin: 8px 16px 4px; }
 .trend-head h2 { font-size: 1rem; margin: 0; white-space: nowrap; }
-.trend-unit { width: auto; max-width: 200px; }
+.trend-unit { width: 100%; }
 .trend-rows { padding: 0 16px; }
 .trend-axis { position: relative; height: 16px; margin: 6px 16px 0 auto; font-size: 0.7rem; color: var(--viz-muted); }
 .trend-axis span { position: absolute; top: 0; white-space: nowrap; }
 .trend-sub { display: block; font-size: 0.8rem; color: var(--viz-muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
 .trend-row .sparkline { flex: none; margin-left: 8px; }
+.trend-line { display: flex; align-items: center; }
+.trend-line .trend-row { flex: 1; min-width: 0; }
+.trend-expand { flex: none; width: 32px; height: 40px; display: grid; place-items: center; background: none; border: 0; color: var(--viz-muted); font-size: 18px; padding: 0; }
+.trend-axis { margin-right: 48px !important; }
+.trend-subs { margin: -2px 32px 8px 52px; }
+.trend-sub-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.trend-sub-row .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.trend-sub-row .name { font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trend-sheet-subs .trend-sub-row { padding: 8px 16px; }
 .trend-note { margin: 10px 16px 24px; color: var(--viz-muted); font-size: 0.8rem; }
 .trend-chart { display: block; margin: 6px 0 0; color: var(--ion-text-color); }
 .trend-chart .grid { stroke: currentColor; stroke-opacity: 0.12; }
