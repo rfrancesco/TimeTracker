@@ -21,12 +21,15 @@ const S = lib.OUT;
   await p.waitForTimeout(300);
   { const l = await p.locator('.timer-label').innerText(); lib.report('switch within a minute relabels', l.includes('Guitar'), l); }
   await p.locator('.sub-chips ion-chip', { hasText: 'Technique' }).click(); // still <1min -> relabel
+  await p.waitForFunction(() => document.querySelector('.timer-label')?.textContent.includes('Technique')); // saved before time moves on
   await p.clock.fastForward(25 * 60000);
   await p.waitForTimeout(300);
   await p.screenshot({ path: S + '/2-tracking.png' });
   await p.locator('.sub-chips ion-chip', { hasText: 'Songs' }).click(); // >1min -> split
+  await p.waitForFunction(() => document.querySelector('.timer-label')?.textContent.includes('Songs'));
   await p.clock.fastForward(40 * 60000);
-  await btn('Reading').click(); await p.waitForTimeout(300);
+  await btn('Reading').click();
+  await p.waitForFunction(() => document.querySelector('.timer-label')?.textContent.includes('Reading'));
   await p.clock.fastForward(15 * 60000);
   await p.waitForTimeout(300);
   const counts = await lib.read(p, ({ intervals, active }) => ({ intervals: intervals.map((i) => [i.start.slice(11, 19), i.end.slice(11, 19), i.subAreaId?.slice(0, 4)]), active: active ? [active] : [] }));
