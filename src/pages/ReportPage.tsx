@@ -7,6 +7,7 @@ import {
 import { barChartOutline, chevronBack, chevronDown, chevronForward, chevronUp } from 'ionicons/icons';
 import Donut, { HATCH, type Slice } from '../components/Donut';
 import DayBars from '../components/DayBars';
+import Trends from '../components/Trends';
 import { db, intervalsOverlapping } from '../db';
 import { useActive, useAreas, useNow, useSubAreas } from '../hooks';
 import { iconFor } from '../icons';
@@ -33,6 +34,8 @@ export default function ReportPage() {
   // switching days never flashes an empty report in between (label and content
   // change together, in one frame).
   const [wantPeriod, setPeriod] = useState<Period>('day');
+  // The Trends tab replaces the period report below the tabs (the period is kept for when you go back).
+  const [trends, setTrends] = useState(false);
   const [wantAnchor, setAnchor] = useState(() => Date.now());
   // Full period: the chart covers the whole day/week/month (incl. untracked and what's still to come).
   const [full, setFull] = useState(() => loadPref('report.full', true));
@@ -133,206 +136,220 @@ export default function ReportPage() {
           <IonTitle>Reports</IonTitle>
         </IonToolbar>
         <IonToolbar>
-          <IonSegment value={wantPeriod} onIonChange={(e) => changePeriod(e.detail.value as Period)}>
+          <IonSegment
+            value={trends ? 'trends' : wantPeriod}
+            onIonChange={(e) => {
+              const v = e.detail.value as Period | 'trends';
+              setTrends(v === 'trends');
+              if (v !== 'trends') changePeriod(v);
+            }}
+          >
             <IonSegmentButton value="day"><IonLabel>Day</IonLabel></IonSegmentButton>
             <IonSegmentButton value="week"><IonLabel>Week</IonLabel></IonSegmentButton>
             <IonSegmentButton value="month"><IonLabel>Month</IonLabel></IonSegmentButton>
+            <IonSegmentButton value="trends"><IonLabel>Trends</IonLabel></IonSegmentButton>
           </IonSegment>
         </IonToolbar>
       </IonHeader>
       <IonContent>
-        <div className="period-nav">
-          <IonButtons>
-            <IonButton onClick={() => move(-1)} aria-label="Previous period">
-              <IonIcon slot="icon-only" icon={chevronBack} />
-            </IonButton>
-          </IonButtons>
-          <button className="period-label" onClick={() => !isCurrent && setAnchor(Date.now())}>
-            {periodLabel(period, range, now)}
-            {!isCurrent && <small>Tap to return to now</small>}
-          </button>
-          <IonButtons>
-            <IonButton onClick={() => move(1)} disabled={!canGoNext} aria-label="Next period">
-              <IonIcon slot="icon-only" icon={chevronForward} />
-            </IonButton>
-          </IonButtons>
-        </div>
-
-        {empty ? (
-          <div className="empty-state report-empty">
-            <IonIcon icon={barChartOutline} />
-            <p>
-              {notStarted
-                ? 'This period hasn’t started yet.'
-                : beforeData
-                  ? 'No data yet — tracking started later.'
-                  : 'Nothing tracked in this period.'}
-            </p>
-          </div>
+        {trends ? (
+          <Trends now={now} />
         ) : (
-          <div className="report">
-            <section className="report-hero">
-              <div className="hero-value">{dur(report.total)}</div>
-              <div className="hero-caption">
-                {period === 'day'
-                  ? ['tracked', rest.untracked > 0 && `${dur(rest.untracked)} untracked`, rest.upcoming > 0 && `${dur(rest.upcoming)} to go`]
-                      .filter(Boolean)
-                      .join(' · ')
-                  : `tracked · ${dur(avgPerDay)} per day on average over ${report.availableDays} day${report.availableDays === 1 ? '' : 's'}`}
-              </div>
-            </section>
-
-            <Donut
-              slices={slices}
-              selectedId={selected}
-              onSelect={setSelected}
-              center={center}
-              ariaLabel={`Time per area: ${slices.map((s) => `${s.label} ${dur(s.value)}`).join(', ')}`}
-            />
-
-            <div className="report-list">
-              <div className="report-list-header">
-                <span>By area</span>
-                <IonToggle
-                  checked={full}
-                  labelPlacement="start"
-                  onIonChange={(e) => {
-                    setFull(e.detail.checked);
-                    savePref('report.full', e.detail.checked);
-                    if (!e.detail.checked && selected?.startsWith('__')) setSelected(null);
-                  }}
-                >
-                  {fullLabel}
-                </IonToggle>
-              </div>
-
-              {ranked.map(([id, ms]) => {
-                const info = areaInfo(id);
-                const subs = [...(report.bySub.get(id)?.entries() ?? [])].sort((a, b) => b[1] - a[1]);
-                const hasSubs = subs.some(([sid]) => sid !== null);
-                const open = expanded === id;
-                const sliceId = id;
-                return (
-                  <div key={id} className={`report-row-wrap${selected && selected !== sliceId ? ' dimmed' : ''}`}>
-                    <button
-                      className="report-row"
-                      onClick={() => {
-                        setSelected(selected === sliceId ? null : sliceId);
-                        if (hasSubs) setExpanded(open ? null : id);
-                      }}
-                    >
-                      <span className="dot" style={{ background: info.color, color: info.ink }}>
-                        <IonIcon icon={iconFor(info.icon)} />
-                      </span>
-                      <span className="row-main">
-                        <span className="row-top">
-                          <span className="name">{info.name}</span>
-                          <span className="dur">{dur(ms)}</span>
-                          <span className="pct">{pct(ms, base)}</span>
-                        </span>
-                        <span className="share-track">
-                          <span className="share-bar" style={{ width: pct(ms, base), background: info.color }} />
-                        </span>
-                      </span>
-                      {hasSubs && <IonIcon className="chev" icon={open ? chevronUp : chevronDown} />}
-                    </button>
-                    {open && (
-                      <div className="sub-rows">
-                        {subs.map(([sid, sms]) => (
-                          <div key={sid ?? 'none'} className="sub-row">
-                            <span className="name">{sid ? subAreas.find((s) => s.id === sid)?.name ?? 'Deleted' : 'No sub-area'}</span>
-                            <span className="dur">{dur(sms)}</span>
-                            <span className="pct">{pct(sms, ms)}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-
-              {full &&
-                restParts.map((r) => (
-                  <div key={r.id} className={`report-row-wrap${selected && selected !== r.id ? ' dimmed' : ''}`}>
-                    <button className="report-row" onClick={() => setSelected(selected === r.id ? null : r.id)}>
-                      <span className={`dot ${r.dot}`} />
-                      <span className="row-main">
-                        <span className="row-top">
-                          <span className="name rest-name">{r.label}</span>
-                          <span className="dur">{dur(r.value)}</span>
-                          <span className="pct">{pct(r.value, base)}</span>
-                        </span>
-                        <span className="share-track">
-                          <span className={`share-bar ${r.dot}`} style={{ width: pct(r.value, base) }} />
-                        </span>
-                      </span>
-                    </button>
-                  </div>
-                ))}
+          <>
+            <div className="period-nav">
+              <IonButtons>
+                <IonButton onClick={() => move(-1)} aria-label="Previous period">
+                  <IonIcon slot="icon-only" icon={chevronBack} />
+                </IonButton>
+              </IonButtons>
+              <button className="period-label" onClick={() => !isCurrent && setAnchor(Date.now())}>
+                {periodLabel(period, range, now)}
+                {!isCurrent && <small>Tap to return to now</small>}
+              </button>
+              <IonButtons>
+                <IonButton onClick={() => move(1)} disabled={!canGoNext} aria-label="Next period">
+                  <IonIcon slot="icon-only" icon={chevronForward} />
+                </IonButton>
+              </IonButtons>
             </div>
 
-            {period !== 'day' && (
-              <section className="report-days">
-                <h2>Per day</h2>
-                <DayBars
-                  days={range.days}
-                  perDay={report.perDay}
-                  series={series}
-                  now={now}
-                  selected={selectedDay}
-                  onSelect={setSelectedDay}
-                  compactLabels={period === 'month'}
-                  rest={full ? report.perDayRest : undefined}
+            {empty ? (
+              <div className="empty-state report-empty">
+                <IonIcon icon={barChartOutline} />
+                <p>
+                  {notStarted
+                    ? 'This period hasn’t started yet.'
+                    : beforeData
+                      ? 'No data yet — tracking started later.'
+                      : 'Nothing tracked in this period.'}
+                </p>
+              </div>
+            ) : (
+              <div className="report">
+                <section className="report-hero">
+                  <div className="hero-value">{dur(report.total)}</div>
+                  <div className="hero-caption">
+                    {period === 'day'
+                      ? ['tracked', rest.untracked > 0 && `${dur(rest.untracked)} untracked`, rest.upcoming > 0 && `${dur(rest.upcoming)} to go`]
+                          .filter(Boolean)
+                          .join(' · ')
+                      : `tracked · ${dur(avgPerDay)} per day on average over ${report.availableDays} day${report.availableDays === 1 ? '' : 's'}`}
+                  </div>
+                </section>
+
+                <Donut
+                  slices={slices}
+                  selectedId={selected}
+                  onSelect={setSelected}
+                  center={center}
+                  ariaLabel={`Time per area: ${slices.map((s) => `${s.label} ${dur(s.value)}`).join(', ')}`}
                 />
-                {dayDetail && selectedDay !== null && (
-                  <div className="day-detail">
-                    <div className="day-detail-head">
-                      <strong>
-                        {new Date(range.days[selectedDay]).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}
-                      </strong>
-                      <span>{dur([...dayDetail.values()].reduce((a, b) => a + b, 0))}</span>
-                    </div>
-                    <div className="day-detail-items">
-                      {[...dayDetail.entries()]
-                        .sort((a, b) => b[1] - a[1])
-                        .map(([id, ms]) => (
-                          <span key={id} className="day-detail-item">
-                            <span className="swatch" style={{ background: areaInfo(id).color }} />
-                            {areaInfo(id).name} {dur(ms)}
-                          </span>
-                        ))}
-                      {full &&
-                        selectedDay !== null &&
-                        (
-                          [
-                            ['untracked-dot', 'Untracked', report.perDayRest[selectedDay].untracked],
-                            ['upcoming-dot', 'Still to come', report.perDayRest[selectedDay].upcoming],
-                            ['nodata-dot', 'Before tracking', report.perDayRest[selectedDay].noData],
-                          ] as const
-                        )
-                          .filter(([, , v]) => v > 0)
-                          .map(([cls, label, v]) => (
-                            <span key={label} className="day-detail-item">
-                              <span className={`swatch ${cls}`} />
-                              {label} {dur(v)}
-                            </span>
-                          ))}
-                    </div>
-                    <IonButton
-                      fill="clear"
-                      size="small"
-                      onClick={() => {
-                        setAnchor(range.days[selectedDay]);
-                        changePeriod('day');
+
+                <div className="report-list">
+                  <div className="report-list-header">
+                    <span>By area</span>
+                    <IonToggle
+                      checked={full}
+                      labelPlacement="start"
+                      onIonChange={(e) => {
+                        setFull(e.detail.checked);
+                        savePref('report.full', e.detail.checked);
+                        if (!e.detail.checked && selected?.startsWith('__')) setSelected(null);
                       }}
                     >
-                      Show this day
-                    </IonButton>
+                      {fullLabel}
+                    </IonToggle>
                   </div>
+
+                  {ranked.map(([id, ms]) => {
+                    const info = areaInfo(id);
+                    const subs = [...(report.bySub.get(id)?.entries() ?? [])].sort((a, b) => b[1] - a[1]);
+                    const hasSubs = subs.some(([sid]) => sid !== null);
+                    const open = expanded === id;
+                    const sliceId = id;
+                    return (
+                      <div key={id} className={`report-row-wrap${selected && selected !== sliceId ? ' dimmed' : ''}`}>
+                        <button
+                          className="report-row"
+                          onClick={() => {
+                            setSelected(selected === sliceId ? null : sliceId);
+                            if (hasSubs) setExpanded(open ? null : id);
+                          }}
+                        >
+                          <span className="dot" style={{ background: info.color, color: info.ink }}>
+                            <IonIcon icon={iconFor(info.icon)} />
+                          </span>
+                          <span className="row-main">
+                            <span className="row-top">
+                              <span className="name">{info.name}</span>
+                              <span className="dur">{dur(ms)}</span>
+                              <span className="pct">{pct(ms, base)}</span>
+                            </span>
+                            <span className="share-track">
+                              <span className="share-bar" style={{ width: pct(ms, base), background: info.color }} />
+                            </span>
+                          </span>
+                          {hasSubs && <IonIcon className="chev" icon={open ? chevronUp : chevronDown} />}
+                        </button>
+                        {open && (
+                          <div className="sub-rows">
+                            {subs.map(([sid, sms]) => (
+                              <div key={sid ?? 'none'} className="sub-row">
+                                <span className="name">{sid ? subAreas.find((s) => s.id === sid)?.name ?? 'Deleted' : 'No sub-area'}</span>
+                                <span className="dur">{dur(sms)}</span>
+                                <span className="pct">{pct(sms, ms)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  {full &&
+                    restParts.map((r) => (
+                      <div key={r.id} className={`report-row-wrap${selected && selected !== r.id ? ' dimmed' : ''}`}>
+                        <button className="report-row" onClick={() => setSelected(selected === r.id ? null : r.id)}>
+                          <span className={`dot ${r.dot}`} />
+                          <span className="row-main">
+                            <span className="row-top">
+                              <span className="name rest-name">{r.label}</span>
+                              <span className="dur">{dur(r.value)}</span>
+                              <span className="pct">{pct(r.value, base)}</span>
+                            </span>
+                            <span className="share-track">
+                              <span className={`share-bar ${r.dot}`} style={{ width: pct(r.value, base) }} />
+                            </span>
+                          </span>
+                        </button>
+                      </div>
+                    ))}
+                </div>
+
+                {period !== 'day' && (
+                  <section className="report-days">
+                    <h2>Per day</h2>
+                    <DayBars
+                      days={range.days}
+                      perDay={report.perDay}
+                      series={series}
+                      now={now}
+                      selected={selectedDay}
+                      onSelect={setSelectedDay}
+                      compactLabels={period === 'month'}
+                      rest={full ? report.perDayRest : undefined}
+                    />
+                    {dayDetail && selectedDay !== null && (
+                      <div className="day-detail">
+                        <div className="day-detail-head">
+                          <strong>
+                            {new Date(range.days[selectedDay]).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}
+                          </strong>
+                          <span>{dur([...dayDetail.values()].reduce((a, b) => a + b, 0))}</span>
+                        </div>
+                        <div className="day-detail-items">
+                          {[...dayDetail.entries()]
+                            .sort((a, b) => b[1] - a[1])
+                            .map(([id, ms]) => (
+                              <span key={id} className="day-detail-item">
+                                <span className="swatch" style={{ background: areaInfo(id).color }} />
+                                {areaInfo(id).name} {dur(ms)}
+                              </span>
+                            ))}
+                          {full &&
+                            selectedDay !== null &&
+                            (
+                              [
+                                ['untracked-dot', 'Untracked', report.perDayRest[selectedDay].untracked],
+                                ['upcoming-dot', 'Still to come', report.perDayRest[selectedDay].upcoming],
+                                ['nodata-dot', 'Before tracking', report.perDayRest[selectedDay].noData],
+                              ] as const
+                            )
+                              .filter(([, , v]) => v > 0)
+                              .map(([cls, label, v]) => (
+                                <span key={label} className="day-detail-item">
+                                  <span className={`swatch ${cls}`} />
+                                  {label} {dur(v)}
+                                </span>
+                              ))}
+                        </div>
+                        <IonButton
+                          fill="clear"
+                          size="small"
+                          onClick={() => {
+                            setAnchor(range.days[selectedDay]);
+                            changePeriod('day');
+                          }}
+                        >
+                          Show this day
+                        </IonButton>
+                      </div>
+                    )}
+                  </section>
                 )}
-              </section>
+              </div>
             )}
-          </div>
+          </>
         )}
       </IonContent>
     </IonPage>

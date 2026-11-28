@@ -159,3 +159,56 @@ export function buildReport(
 
   return { total, available, availableDays, byArea, bySub, perDay, rest, perDayRest };
 }
+
+// ---- Trends: the last N weeks / months, as average time per day ----
+
+export interface TrendBucket {
+  range: Range;
+  /** Days of the bucket with data available (since tracking began, up to now); 0 = before tracking. */
+  days: number;
+  byArea: Map<string, number>;
+  bySub: Map<string, Map<string | null, number>>;
+}
+
+/** The last `count` weeks or months, oldest first, ending with the one containing `now`. */
+export function trendRanges(unit: 'week' | 'month', now: number, count = 12): Range[] {
+  return Array.from({ length: count }, (_, i) => periodRange(unit, shiftPeriod(unit, now, i - count + 1)));
+}
+
+/** Aggregate each bucket (same rules as the reports: running timer up to now, local days). */
+export function buildTrends(ranges: Range[], intervals: Interval[], active: ActiveTimer | undefined, now: number, firstEver: number | null): TrendBucket[] {
+  return ranges.map((range) => {
+    const r = buildReport(range, intervals, active, now, firstEver);
+    return { range, days: r.availableDays, byArea: r.byArea, bySub: r.bySub };
+  });
+}
+
+export type Direction = 'up' | 'down' | 'same';
+
+export interface Trend {
+  /** Average ms per day in each bucket; null before tracking began. */
+  perDay: (number | null)[];
+  /** The last (current, usually unfinished) bucket's average per day. */
+  current: number | null;
+  /** "Usual": total over the earlier buckets / their days (null without earlier data). */
+  usual: number | null;
+  /** Current vs usual: within 10 % (or 2 min) counts as the same. */
+  direction: Direction | null;
+  /** Total ms over all buckets. */
+  total: number;
+}
+
+/** One series' trend from per-bucket totals (`msOf(bucket)`). */
+export function trendOf(buckets: TrendBucket[], msOf: (b: TrendBucket) => number): Trend {
+  const perDay = buckets.map((b) => (b.days > 0 ? msOf(b) / b.days : null));
+  const earlier = buckets.slice(0, -1).filter((b) => b.days > 0);
+  const days = earlier.reduce((s, b) => s + b.days, 0);
+  const usual = days ? earlier.reduce((s, b) => s + msOf(b), 0) / days : null;
+  const current = perDay[perDay.length - 1];
+  let direction: Direction | null = null;
+  if (usual !== null && current !== null) {
+    const d = current - usual;
+    direction = Math.abs(d) < Math.max(0.1 * usual, 2 * 60_000) ? 'same' : d > 0 ? 'up' : 'down';
+  }
+  return { perDay, current, usual, direction, total: buckets.reduce((s, b) => s + msOf(b), 0) };
+}

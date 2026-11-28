@@ -19,7 +19,7 @@ on launch/resume and shows an "App updated" toast.
   and the DB actions that apply them (track, startAt, restartAt, switchAt, stopAt); the UI
   uses the same plans for hints and the instant preview, so never re-implement a rule
 - `src/report.ts`: report periods and aggregation (whole-period split: untracked /
-  still to come / before tracking)
+  still to come / before tracking); trends (`trendRanges`, `buildTrends`, `trendOf`)
 - `src/backup.ts`: backup format + full validation before anything is written
 - `src/time.ts`: local-day and DST helpers, `MINUTE`/`HOUR`, `formatClock`
 - `src/color.ts`: all colour logic (culori); `src/theme.ts`: light/dark/system
@@ -125,6 +125,13 @@ on launch/resume and shows an "App updated" toast.
   "Delete tracked time…": before a day / day range (cut at the edges, running timer
   untouched) / time kept as Deleted. Ionic radio groups: ignore bubbled ionChange from
   inputs inside them (`e.target === e.currentTarget`).
+- Reports → Trends (4th tab, `src/components/Trends.tsx`): one row per area with time in
+  the last 12 weeks/months (toggle remembered), in area order: average per day (over days
+  with data, like the period report), a sparkline on its own scale (no bar before
+  tracking; the unfinished current bucket pale) and current vs "usual" (the earlier
+  buckets' total / their days; within 10 % or 2 min = "≈ usual"). Arrows are neutral, never
+  good/bad colours. Tap a row: detail sheet (bars + dashed usual line, tap a bar for its
+  value, tiles, sub-areas with direction).
 - Undo/redo: ↶ ↷ top-right on Timer (fixed slots, each shown only when usable). The
   last 20 timer actions (start, area/sub-area change, stop, rewind, discard,
   notification Stop) are recorded via `recordTimerAction` in `src/undo.ts` as
