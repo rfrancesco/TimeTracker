@@ -5,37 +5,10 @@ import { chevronDown, chevronUp, trendingUpOutline } from 'ionicons/icons';
 import { db, intervalsOverlapping } from '../db';
 import { useActive, useAreas, useSubAreas } from '../hooks';
 import { iconFor } from '../icons';
-import { buildTrends, trendOf, trendRanges, type Direction, type Trend, type TrendBucket, type TrendUnit } from '../report';
-import { formatDuration } from '../timer';
-import { readPref, writePref } from '../prefs';
-
-/**
- * Each unit: how many buckets, and its words. Days show each day's total (the last 7
- * days); weeks and months show the average per day (over days with data).
- */
-const UNITS: Record<TrendUnit, { count: number; word: string; label: string; current: string; perDay: boolean }> = {
-  day: { count: 7, word: 'day', label: 'Days', current: 'today', perDay: false },
-  week: { count: 12, word: 'week', label: 'Weeks', current: 'this week', perDay: true },
-  month: { count: 12, word: 'month', label: 'Months', current: 'this month', perDay: true },
-};
-const loadUnit = (): TrendUnit => {
-  const v = readPref('trends.unit');
-  return v === 'day' || v === 'month' ? v : 'week';
-};
-
-const dur = (ms: number) => formatDuration(ms, false);
-const arrow = (t: Trend) =>
-  t.direction === null || t.current === null || t.usual === null
-    ? ''
-    : t.direction === 'same'
-      ? '≈ usual'
-      : `${t.direction === 'up' ? '↑' : '↓'} ${dur(Math.abs(t.current - t.usual))}`;
-const sign = (d: Direction | null) => (d === 'up' ? '↑' : d === 'down' ? '↓' : d === 'same' ? '≈' : '');
-const monthShort = (t: number) => new Date(t).toLocaleDateString([], { month: 'short' });
-const weekdayShort = (t: number) => new Date(t).toLocaleDateString([], { weekday: 'short' });
-/** "1h 15m/day · ↑ 20m" (weeks/months) or "1h 15m today · ↑ 20m" (days). */
-const summary = (t: Trend, unit: TrendUnit) =>
-  [t.current === null ? null : `${dur(t.current)}${UNITS[unit].perDay ? '/day' : ' today'}`, arrow(t)].filter(Boolean).join(' · ');
+import { buildTrends, trendOf, trendRanges, type Trend, type TrendBucket, type TrendUnit } from '../report';
+import { writePref } from '../prefs';
+import { UNITS, bucketName, dur, loadUnit, monthShort, sign, summary, weekdayShort, xLabel } from '../trendFormat';
+import AllAreas from './TrendsAll';
 
 const SPARK_W = 116;
 
@@ -85,15 +58,6 @@ function Axis({ buckets, unit }: { buckets: TrendBucket[]; unit: TrendUnit }) {
 
 /** "30m", "1h", "1h 30m" for axis ticks. */
 const tickLabel = (min: number) => (min === 0 ? '0' : min < 60 ? `${min}m` : min % 60 ? `${Math.floor(min / 60)}h ${min % 60}m` : `${min / 60}h`);
-
-/** Name of bucket `i` under the detail chart (some are left out to keep them readable). */
-function xLabel(buckets: TrendBucket[], i: number, unit: TrendUnit) {
-  const last = i === buckets.length - 1;
-  const t = buckets[i].range.start;
-  if (unit === 'day') return last ? 'Today' : weekdayShort(t);
-  if (unit === 'week') return last ? 'This wk' : new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' });
-  return last ? 'This mo' : monthShort(t);
-}
 
 /** The detail chart: one bar per bucket, the usual level as a dashed line; tap a bar for its value. */
 function DetailChart({ trend, buckets, color, unit, selected, onSelect }: { trend: Trend; buckets: TrendBucket[]; color: string; unit: TrendUnit; selected: number | null; onSelect: (i: number | null) => void }) {
@@ -191,13 +155,7 @@ export default function Trends({ now }: { now: number }) {
   }, [buckets, areas, subAreas]);
   const open = rows.find((r) => r.area.id === detail);
   const caption = (i: number) => {
-    const t = buckets![i].range.start;
-    const when =
-      unit === 'day'
-        ? new Date(t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })
-        : unit === 'week'
-          ? `Week of ${new Date(t).toLocaleDateString([], { day: 'numeric', month: 'long' })}`
-          : new Date(t).toLocaleDateString([], { month: 'long', year: 'numeric' });
+    const when = bucketName(buckets![i], unit);
     const v = open!.trend.perDay[i];
     return `${when} · ${v === null ? 'before tracking' : `${dur(v)}${u.perDay ? ' per day' : ''}`}${i === u.count - 1 ? ' so far' : ''}`;
   };
@@ -205,7 +163,6 @@ export default function Trends({ now }: { now: number }) {
   return (
     <div className="trends">
       <div className="trend-head">
-        <h2>{u.perDay ? 'Average per day' : 'Time per day'}</h2>
         <IonSegment
           value={unit}
           className="trend-unit"
@@ -234,6 +191,10 @@ export default function Trends({ now }: { now: number }) {
       ) : (
         buckets && (
           <>
+            <AllAreas buckets={buckets} unit={unit} rows={rows} />
+            <h2 className="each-head">
+              Each area <small>· {u.perDay ? 'average per day' : 'time per day'}</small>
+            </h2>
             <Axis buckets={buckets} unit={unit} />
             <div className="trend-rows">
               {rows.map(({ area, trend, subs }) => (

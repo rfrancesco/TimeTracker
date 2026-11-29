@@ -134,6 +134,13 @@ on launch/resume and shows an "App updated" toast.
   Areas with sub-areas expand (chevron) into sub-area rows with their own sparklines.
   Arrows are neutral, never good/bad colours. Tap a row: detail sheet (bars + dashed usual
   line, tap a bar for its value, tiles, sub-areas with sparklines).
+  On top, "All areas" (`TrendsAll.tsx`, Day / Lines, remembered): **Day** = each bucket's
+  average day as a stack in area order + Untracked = 24 h = 100 % of the time with data
+  (`dayShares`; the running bucket counts only time passed, so its untracked doesn't grow
+  with the future); tap a bar for hours · % → the current bucket. **Lines** = every area a
+  faint line, up to 4 picked (default: the 3 that changed most; remembered) in colour, the
+  unfinished last step dashed, areas far above the scale left out and named. Shared words
+  and labels: `src/trendFormat.ts`.
 - Undo/redo: ↶ ↷ top-right on Timer (fixed slots, each shown only when usable). The
   last 20 timer actions (start, area/sub-area change, stop, rewind, discard,
   notification Stop) are recorded via `recordTimerAction` in `src/undo.ts` as

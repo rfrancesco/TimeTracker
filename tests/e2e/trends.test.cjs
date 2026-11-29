@@ -67,6 +67,35 @@ const { chromium, devices } = require('playwright');
   lib.report('month labels above the sparklines', (await p.locator('.trend-axis span').allInnerTexts()).length >= 3, (await p.locator('.trend-axis span').allInnerTexts()).join(','));
   await p.screenshot({ path: `${lib.OUT}/trends.png` });
 
+  // ---- All areas: Day (areas + untracked = the whole day) ----
+  const dayBars = p.locator('.all-day .trend-bar');
+  lib.report('All areas: Day view by default, 12 bars', (await dayBars.count()) === 12 && (await p.locator('.all-mode ion-segment-button.segment-button-checked').innerText()).trim().toLowerCase() === 'day');
+  lib.report('weeks before tracking have no stack', (await dayBars.nth(1).locator('rect').count()) === 1 && (await dayBars.nth(5).locator('rect').count()) === 5, `${await dayBars.nth(1).locator('rect').count()} / ${await dayBars.nth(5).locator('rect').count()}`);
+  const stackHeight = await dayBars.nth(10).locator('rect:not([fill="transparent"])').evaluateAll((es) => es.reduce((s, e) => s + +e.getAttribute('height'), 0) + 1.5 * es.length);
+  lib.report('each stack (areas + untracked) fills the whole day', Math.abs(stackHeight - 164) < 0.5, String(stackHeight));
+  lib.report('legend: every area plus Untracked', (await p.locator('.all-legend span').allInnerTexts()).join(',') === 'Work,Guitar,Reading,Untracked', (await p.locator('.all-legend span').allInnerTexts()).join(','));
+  await dayBars.nth(10).click(); await p.waitForTimeout(300);
+  const pick = await p.locator('.all-pick').innerText();
+  const items = await p.locator('.all-legend span').allInnerTexts();
+  lib.report('tap a week: its average day vs this week (hours · % → %)', /Week of (November 9|9 November), average day → this week/.test(pick) && items.includes('Work 5h 00m · 21% → 21%') && items.includes('Guitar 1h 10m · 5% → 5%') && items.includes('Untracked 17h 20m · 72% → 71%'), `${pick} | ${items.join(' / ')}`);
+  await p.screenshot({ path: `${lib.OUT}/trends-all-day.png` });
+  await dayBars.nth(11).click(); await p.waitForTimeout(300);
+  lib.report('this week: “so far”, only the time that has passed (untracked 71 %)', /so far$/.test(await p.locator('.all-pick').innerText()) && (await p.locator('.all-legend span').allInnerTexts()).some((t) => /^Untracked 17h 0[5-9]m · 71%$/.test(t)), (await p.locator('.all-legend span').allInnerTexts()).join(' / '));
+  await dayBars.nth(2).click(); await p.waitForTimeout(300);
+  lib.report('a week before tracking says so', /before tracking/.test(await p.locator('.all-legend').innerText()));
+
+  // ---- All areas: Lines ----
+  await p.locator('.all-mode ion-segment-button', { hasText: 'Lines' }).click(); await p.waitForTimeout(500);
+  const chipsOn = () => p.locator('.all-chip.on').allInnerTexts();
+  lib.report('Lines: by default the areas that changed most are picked (Guitar ↑, Reading ↓, Work ≈)', (await chipsOn()).join(',') === 'Work ≈,Guitar ↑,Reading ↓', (await chipsOn()).join(','));
+  lib.report('…one coloured line each, with a dashed unfinished last step', (await p.locator('.all-lines path[stroke-dasharray]').count()) === 3);
+  await p.locator('.all-chip', { hasText: 'Work' }).click(); await p.waitForTimeout(300);
+  lib.report('unpick Work: two lines; Work is now off the scale and named', (await chipsOn()).length === 2 && /Off this scale: Work/.test(await p.locator('.all-cap').last().innerText()) && (await p.locator('.all-lines .context-line').count()) === 0, await p.locator('.all-cap').last().innerText());
+  await p.screenshot({ path: `${lib.OUT}/trends-all-lines.png` });
+  await reopenTrends();
+  lib.report('Lines and the picked areas are remembered', (await chipsOn()).join(',') === 'Guitar ↑,Reading ↓', (await chipsOn()).join(','));
+  await p.locator('.all-mode ion-segment-button', { hasText: 'Day' }).click(); await p.waitForTimeout(400);
+
   // Detail
   await row('Guitar').click(); await p.waitForSelector('ion-modal.trend-sheet .sheet-title'); await p.waitForTimeout(600);
   const tiles = await p.locator('ion-modal.trend-sheet .trend-tile strong').allInnerTexts();
@@ -93,7 +122,7 @@ const { chromium, devices } = require('playwright');
 
   // Days: the last 7 days, each day's total
   await p.locator('.trend-unit ion-segment-button', { hasText: 'Days' }).click(); await p.waitForTimeout(800);
-  lib.report('days: “Time per day”, 7 bars', (await p.locator('.trend-head h2').innerText()) === 'Time per day' && (await row('Guitar').locator('svg rect').count()) === 7);
+  lib.report('days: “Each area · time per day”, 7 bars', /time per day/.test(await p.locator('.each-head').innerText()) && (await p.locator('.all-cap').first().innerText()) === 'Each day · last 7 days' && (await row('Guitar').locator('svg rect').count()) === 7);
   lib.report('…Guitar today 1h 15m, about as usual (72m over the 6 days before)', (await sub('Guitar')) === '1h 15m today · ≈ usual', await sub('Guitar'));
   lib.report('…header: first weekday … Today', (await p.locator('.trend-axis span').allInnerTexts()).join(',') === 'Fri,Today', (await p.locator('.trend-axis span').allInnerTexts()).join(','));
   await row('Guitar').click(); await p.waitForSelector('ion-modal.trend-sheet .sheet-title'); await p.waitForTimeout(600);

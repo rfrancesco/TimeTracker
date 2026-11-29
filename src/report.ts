@@ -166,6 +166,8 @@ export interface TrendBucket {
   range: Range;
   /** Days of the bucket with data available (since tracking began, up to now); 0 = before tracking. */
   days: number;
+  /** ms of the bucket with data available (since tracking began, up to now): the whole "day" that tracked + untracked fill. */
+  available: number;
   byArea: Map<string, number>;
   bySub: Map<string, Map<string | null, number>>;
 }
@@ -181,7 +183,7 @@ export function trendRanges(unit: TrendUnit, now: number, count = 12): Range[] {
 export function buildTrends(ranges: Range[], intervals: Interval[], active: ActiveTimer | undefined, now: number, firstEver: number | null): TrendBucket[] {
   return ranges.map((range) => {
     const r = buildReport(range, intervals, active, now, firstEver);
-    return { range, days: r.availableDays, byArea: r.byArea, bySub: r.bySub };
+    return { range, days: r.availableDays, available: r.available, byArea: r.byArea, bySub: r.bySub };
   });
 }
 
@@ -213,4 +215,12 @@ export function trendOf(buckets: TrendBucket[], msOf: (b: TrendBucket) => number
     direction = Math.abs(d) < Math.max(0.1 * usual, 2 * 60_000) ? 'same' : d > 0 ? 'up' : 'down';
   }
   return { perDay, current, usual, direction, total: buckets.reduce((s, b) => s + msOf(b), 0) };
+}
+
+/** Share of a bucket's available time per area, plus "untracked" (what is left); null before tracking. */
+export function dayShares(b: TrendBucket): { byArea: Map<string, number>; untracked: number } | null {
+  if (b.available <= 0) return null;
+  const byArea = new Map([...b.byArea].map(([id, ms]) => [id, ms / b.available]));
+  const tracked = [...byArea.values()].reduce((x, y) => x + y, 0);
+  return { byArea, untracked: Math.max(0, 1 - tracked) };
 }

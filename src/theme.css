@@ -748,3 +748,23 @@ body.snackbar-up ion-fab { transform: translateY(-64px); }
 .trend-tile { background: var(--app-surface); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
 .trend-tile strong { font-size: 1.2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .trend-tile span { font-size: 0.75rem; color: var(--viz-muted); }
+
+/* Reports → Trends → All areas */
+.all-areas { margin: 4px 16px 4px; }
+.all-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.all-head h2, .each-head { font-size: 1rem; margin: 0; white-space: nowrap; }
+.each-head { margin: 18px 16px 0; }
+.each-head small { font-weight: 400; color: var(--viz-muted); font-size: 0.85rem; }
+.all-mode { width: 150px; flex: none; }
+.all-cap { font-size: 0.8rem; color: var(--viz-muted); margin: 6px 0 2px; }
+.all-pick b { color: var(--ion-text-color); }
+.all-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0 2px; font-size: 0.78rem; color: var(--viz-muted); font-variant-numeric: tabular-nums; }
+.all-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.all-legend small { opacity: 0.75; }
+.trend-chart .untracked-fill { fill: var(--viz-untracked); }
+.trend-chart .bar-outline { fill: none; stroke: currentColor; stroke-opacity: 0.75; stroke-width: 1.5; }
+.trend-chart .context-line { fill: none; stroke: currentColor; stroke-opacity: 0.22; stroke-width: 1.5; }
+.trend-chart .end-dot { stroke: var(--ion-background-color, Canvas); stroke-width: 2; }
+.all-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.all-chip { border: 0; border-radius: 16px; padding: 6px 12px; font: inherit; font-size: 0.8rem; background: var(--app-surface); color: var(--ion-text-color); }
+.all-chip:disabled { opacity: 0.45; }
