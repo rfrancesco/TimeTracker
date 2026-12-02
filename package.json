@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host"
+    "preview": "vite preview --host",
+    "build:app": "tsc --noEmit && vite build --mode app --outDir dist-app"
   },
   "dependencies": {
     "@capacitor/core": "^8.6.2",

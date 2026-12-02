@@ -8,12 +8,15 @@ const base = process.env.BASE_PATH ?? '/';
 // Shown in Settings so you can tell which version is installed.
 const build = `${(process.env.GITHUB_SHA ?? 'dev').slice(0, 7)} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 
-export default defineConfig({
-  base,
+// `--mode app`: the build bundled inside the Android app (served from its own files, at
+// "/"): no service worker, since the APK itself is the update.
+export default defineConfig(({ mode }) => ({
+  base: mode === 'app' ? '/' : base,
   define: { __APP_BUILD__: JSON.stringify(build) },
   plugins: [
     react(),
     VitePWA({
+      disable: mode === 'app',
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
@@ -39,4 +42,4 @@ export default defineConfig({
       },
     }),
   ],
-});
+}));

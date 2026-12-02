@@ -8,6 +8,9 @@ on launch/resume and shows an "App updated" toast.
 
 ## Commands
 - `npm run dev` / `npm run build` (type-checks first) / `npm run preview`
+- `npm run build:app` → `dist-app/`: the build bundled inside the Android app (`--mode app`:
+  base `/`, no service worker / manifest; the APK is the update). The Android repo has this
+  repo as the `web` submodule and builds it in CI.
 - `tests/e2e/run.sh [words…]`: builds, serves, runs the Playwright suites (all,
   or those whose file name contains a word). `SCHEMES="dark light"` runs both themes.
 
@@ -172,8 +175,10 @@ on launch/resume and shows an "App updated" toast.
   the device; consistency over taxonomy perfection ("main activity wins").
 
 ## Plans and open questions
-- **Android wrapper: rfrancesco/TimeTracker-android** (Capacitor; loads this app
-  from Pages; CI builds the APK). Ongoing notification, no actions; tapping opens
+- **Android app: rfrancesco/TimeTracker-android** (Capacitor). `main` **bundles this app**
+  (submodule `web`, built with `build:app`, no INTERNET permission): web changes reach the
+  phone only with a new APK (bump the submodule there). Branch `remote` keeps the old
+  wrapper that loads the app from Pages and updates itself. Ongoing notification, no actions; tapping opens
   the Timer tab (`openTimer` event). Two separate per-area settings (`src/runningTime.ts`,
   stored on the area, missing = on, migrated in v10 from the old `liveUpdates` flag):
   **Running time** (Settings → Appearance; Off / App only / On; Off = "Started
@@ -188,7 +193,6 @@ on launch/resume and shows an "App updated" toast.
   running timer (`promote` = live update, `showTime` = running time On), still applies Stops from older APKs (which had a
   Stop action) via `stopAt` + undo, exports through the native share sheet. Only add
   plugin methods, never change them (older APKs must keep working).
-  Later idea: bundle the web app (submodule) and drop INTERNET.
 - **Still being thought about, not decided: area taxonomy.** Areas currently mix
   activity, place and company; possible named groups (Necessities / At home / Out)
   with group totals in reports. Until decided, use "main activity wins" as the
