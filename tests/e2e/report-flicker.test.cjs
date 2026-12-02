@@ -32,9 +32,11 @@ const { chromium, devices } = require('playwright');
   const frames = await p.evaluate(() => window.__frames);
   const bad = frames.filter((f) => f !== 'report').length;
   lib.report('switching days/weeks/months never flashes an empty report', frames.length > 30 && bad === 0, `${frames.length} frames, ${bad} without the report`);
-  const lastMonth = await p.evaluate(() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toLocaleDateString([], { month: 'long', year: 'numeric' }); });
+  // 6 days and 1 week back, then Month shows the month containing that day; one more back
+  // is the month before it (early in a month, that day is already in the previous month).
+  const lastMonth = await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 6); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toLocaleDateString([], { month: 'long', year: 'numeric' }); });
   const label = (await p.locator('.period-label').innerText()).split('\n')[0];
-  lib.report('the label follows: one month back shows last month', label === lastMonth, `${label} | expected ${lastMonth}`);
+  lib.report('the label follows: one month back from the shown month', label === lastMonth, `${label} | expected ${lastMonth}`);
   lib.report('no page errors', errs.length === 0, errs.join(' | '));
   await b.close();
 })();

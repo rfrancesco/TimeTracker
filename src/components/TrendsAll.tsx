@@ -159,10 +159,12 @@ function LinesChart({ buckets, unit, rows }: { buckets: TrendBucket[]; unit: Tre
         .map((r) => r.area.id),
     [rows],
   );
-  const focus = (picked.length ? picked : fallback).filter((id) => rows.some((r) => r.area.id === id));
+  // Remembered picks can name areas not shown in this range (no time in it, archived):
+  // they don't count. With none of them shown, the default applies.
+  const shown = (ids: string[]) => ids.filter((id) => rows.some((r) => r.area.id === id));
+  const focus = shown(picked).length ? shown(picked) : fallback;
   const toggle = (id: string) => {
-    const base = picked.length ? picked : fallback;
-    const next = base.includes(id) ? base.filter((x) => x !== id) : base.length >= MAX_FOCUS ? base : [...base, id];
+    const next = focus.includes(id) ? focus.filter((x) => x !== id) : focus.length >= MAX_FOCUS ? focus : [...focus, id];
     setPicked(next);
     writePref('trends.lines', JSON.stringify(next));
   };

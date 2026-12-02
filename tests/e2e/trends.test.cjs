@@ -94,6 +94,16 @@ const { chromium, devices } = require('playwright');
   await p.screenshot({ path: `${lib.OUT}/trends-all-lines.png` });
   await reopenTrends();
   lib.report('Lines and the picked areas are remembered', (await chipsOn()).join(',') === 'Guitar ↑,Reading ↓', (await chipsOn()).join(','));
+  // Remembered picks that aren't shown in this range (no time, archived) don't count toward the 4.
+  await p.evaluate(async () => {
+    const ids = await new Promise((r) => { const q = indexedDB.open('timetracker'); q.onsuccess = () => { q.result.transaction('areas').objectStore('areas').getAll().onsuccess = (e) => r(Object.fromEntries(e.target.result.map((a) => [a.name, a.id]))); }; });
+    localStorage.setItem('trends.lines', JSON.stringify([ids.Sleep, ids.Cinema, ids.Hobby, ids.Guitar]));
+  });
+  await reopenTrends();
+  lib.report('stale picks (areas without time here) are ignored: only Guitar shown picked', (await chipsOn()).join(',') === 'Guitar ↑', (await chipsOn()).join(','));
+  await p.locator('.all-chip', { hasText: 'Work' }).click(); await p.waitForTimeout(200);
+  await p.locator('.all-chip', { hasText: 'Reading' }).click(); await p.waitForTimeout(200);
+  lib.report('…so the other areas can still be picked (the limit counts only what is shown)', (await chipsOn()).join(',') === 'Work ≈,Guitar ↑,Reading ↓', (await chipsOn()).join(','));
   await p.locator('.all-mode ion-segment-button', { hasText: 'Day' }).click(); await p.waitForTimeout(400);
 
   // Detail
